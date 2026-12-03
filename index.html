@@ -175,7 +175,7 @@ header{position:sticky;top:0;z-index:100;background:rgba(10,11,15,.85);backdrop-
 .rooms{display:grid;grid-template-columns:repeat(6,1fr);gap:16px;margin-top:16px}
 .rooms .room{grid-column:span 2}
 .rooms .room:nth-child(4),.rooms .room:nth-child(5){grid-column:span 3}
-.rooms .room:has(#gateContainer){grid-column:1/-1}
+.rooms .room:has(#gateContainer),.rooms .room:has(#doorCard){grid-column:span 3}
 .room h3{font-size:16px;font-weight:600;letter-spacing:-.01em;margin:0 0 14px}
 .dev{border-top:1px solid var(--line);padding:16px 0 0}
 .energy-card{margin-top:16px}
@@ -205,7 +205,7 @@ header{position:sticky;top:0;z-index:100;background:rgba(10,11,15,.85);backdrop-
 #lockScreen{background:rgba(10,11,15,.92)}
 #log-panel,#ai-chat-window{background:var(--card);border:1px solid var(--line);box-shadow:none}
 .flow .chip{background:var(--surface2);border:1px solid var(--line)}
-@media(max-width:800px){.hero{grid-template-columns:1fr}.hero h1{font-size:34px}.rooms{grid-template-columns:repeat(2,1fr)}.rooms .room,.rooms .room:nth-child(4),.rooms .room:nth-child(5){grid-column:auto}.rooms .room:has(#gateContainer){grid-column:1/-1}header{position:sticky;justify-content:center;margin:-20px -20px 20px}}
+@media(max-width:800px){.hero{grid-template-columns:1fr}.hero h1{font-size:34px}.rooms{grid-template-columns:repeat(2,1fr)}.rooms .room,.rooms .room:nth-child(4),.rooms .room:nth-child(5){grid-column:auto}.rooms .room:has(#gateContainer),.rooms .room:has(#doorCard){grid-column:1/-1}header{position:sticky;justify-content:center;margin:-20px -20px 20px}}
 @media(max-width:540px){.rooms{grid-template-columns:1fr}.big{font-size:46px}}
 
 /* ===== Website mode: landing page ===== */
@@ -293,7 +293,7 @@ header{position:sticky;top:14px;max-width:1120px;margin:0 auto 32px!important;pa
 .admin-only{display:none!important}
 body[data-role="admin"] .admin-only:not(.page-hidden){display:block!important}
 body[data-role="admin"] a.admin-only{display:inline-block!important}
-body[data-role]:not([data-role="admin"]):not([data-role="operator"]) :is(.scenes,.rooms .switch,[data-gate],#gateSpeed,#autoClose,#allon,#alloff,#panicBtn){opacity:.45;pointer-events:none}
+body[data-role]:not([data-role="admin"]):not([data-role="operator"]) :is(.scenes,.rooms .switch,[data-gate],#gateSpeed,#fanSpeed,#doorOpen,#doorClose,#autoClose,#allon,#alloff,#panicBtn){opacity:.45;pointer-events:none}
 #guestBanner{margin:0 0 16px;padding:12px 16px;border-radius:14px;background:rgba(139,123,255,.12);border:1px solid var(--accent1);font-size:14px}
 .urow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 0;border-top:1px solid var(--line)}
 .urow select{background:var(--surface2);color:var(--txt);border:1px solid var(--line);border-radius:999px;padding:8px 14px;font:inherit}
@@ -409,6 +409,8 @@ body.menu-open #ai-chat-btn,body.menu-open #ai-chat-window{display:none!importan
  body.menu-open:not(.landing) #scrim{display:block}
  body:not(.landing) #profileMenu{position:fixed;left:16px;bottom:20px;top:auto;right:auto;z-index:2600}
 }
+#toast-container,#toast-container *{pointer-events:none}
+.fan-speed{display:flex;align-items:center;gap:10px;margin-top:14px}.fan-speed input{flex:1;accent-color:var(--accent1)}.fan-speed b{min-width:44px;text-align:right}
 </style></head><body class="loading landing checking">
 
 <div id="weather-bg"></div>
@@ -590,12 +592,16 @@ body.menu-open #ai-chat-btn,body.menu-open #ai-chat-window{display:none!importan
 </section>
 
 <section class="rooms">
-<div class="room tilt"><h3>🚿 Bathroom</h3><div class="dev" id="dev-bathroom"><span class="dev-text"><span class="icon-bulb">💡</span> LED + <span class="icon-fan">🌀</span> Fan</span> <button class="switch" data-group="bathroom"></button></div></div>
-<div class="room tilt"><h3>🛏️ Bedroom</h3><div class="dev" id="dev-bedroom"><span class="dev-text"><span class="icon-bulb">💡</span> LED + <span class="icon-fan">🌀</span> Fan</span> <button class="switch" data-group="bedroom"></button></div></div>
+<div class="room tilt"><h3>🚿 Bathroom</h3><div class="dev" id="dev-bathroom"><span class="dev-text"><span class="icon-bulb">💡</span> LED</span> <button class="switch" data-group="bathroom"></button></div></div>
+<div class="room tilt"><h3>🛏️ Bedroom</h3><div class="dev" id="dev-bedroom"><span class="dev-text"><span class="icon-bulb">💡</span> LED + <span class="icon-fan">🌀</span> Fan</span> <button class="switch" data-group="bedroom"></button></div><div class="fan-speed"><span class="muted">🌀 Fan speed</span><input type="range" id="fanSpeed" min="20" max="100" step="5" value="100"><b id="fanSpeedVal">100%</b></div></div>
 <div class="room tilt"><h3>🍽️ Dining room</h3><div class="dev" id="dev-dining"><span class="dev-text"><span class="icon-bulb">💡</span> LED</span> <button class="switch" data-group="dining"></button></div><div class="display">16×2 LCD<br><span id="lcd">TEMP: -- C</span></div></div>
-<div class="room tilt"><h3>🍳 Kitchen</h3><div class="dev" id="dev-kitchen"><span class="dev-text"><span class="icon-bulb">💡</span> LED + <span class="icon-fridge">🧊</span> Fridge</span> <button class="switch" data-group="kitchen"></button></div></div>
+<div class="room tilt"><h3>🍳 Kitchen</h3><div class="dev" id="dev-kitchen"><span class="dev-text"><span class="icon-bulb">💡</span> LED + <span class="icon-fridge">🧊</span> Fridge + <span class="icon-fan">🌀</span> Fan</span> <button class="switch" data-group="kitchen"></button></div></div>
 <div class="room tilt"><h3>🛋️ Living room</h3><div class="dev" id="dev-living"><span class="dev-text"><span class="icon-bulb">💡</span> LED</span> <button class="switch" data-group="living"></button></div><div class="display">1.3″ OLED<br><span id="oled">Waiting...</span></div></div>
 
+<div class="room tilt" id="doorCard"><h3>🚪 Main door</h3>
+<div class="display" id="doorState" style="text-align:center; font-size:14px; margin-bottom:14px;">DOOR: CLOSED</div>
+<p><button class="btn primary" id="doorOpen">Open</button> <button class="btn" id="doorClose">Close</button></p>
+<small class="muted">Servo motor on the front door</small></div>
 <div class="room tilt"><h3>🚪 Automatic gate</h3>
 <div class="display" id="gateDetail" style="text-align:center; font-size:14px; margin-bottom:10px;">GATE: CLOSED</div>
 <div class="gate-container" id="gateContainer"><div class="gate-panel left"></div><div class="gate-panel right"></div></div>
@@ -641,7 +647,7 @@ body.menu-open #ai-chat-btn,body.menu-open #ai-chat-window{display:none!importan
 <script type="module">
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 const URL="https://ojqghjtjotsmrxwmjjkj.supabase.co"; const KEY="sb_publishable_ChzxAyzV4xeEAu59LhoObg_HgiWhhg5";
-const sb=createClient(URL,KEY),groups={bathroom:["bathroom_light","bathroom_fan"],bedroom:["bedroom_light","bedroom_fan"],dining:["dining_light"],kitchen:["kitchen_light_1","kitchen_light_2"],living:["living_light"]},states={};
+const sb=createClient(URL,KEY),groups={bathroom:["bathroom_light"],bedroom:["bedroom_light","bedroom_fan"],dining:["dining_light"],kitchen:["kitchen_light_1","kitchen_light_2","kitchen_fan"],living:["living_light"]},states={};
 const el=id=>document.getElementById(id); let channel,heartbeatTimer,isSignUpMode=false,lastSensorTimestamp=0;
 let currentChartMode = 'temp';
 let currentGateState = 'closed';
@@ -693,7 +699,12 @@ if(window.matchMedia("(hover: hover)").matches) {
 }
 
 // --- LOGGING SYSTEM ---
+var logStore;
+try { logStore = JSON.parse(localStorage.getItem('sn_log') || '[]'); } catch (e) { logStore = []; }
 function logEvent(msg) {
+    if (!Array.isArray(logStore)) logStore = [];
+    logStore.push({ t: new Date().toISOString(), m: String(msg) }); if (logStore.length > 1000) logStore.shift();
+    try { localStorage.setItem('sn_log', JSON.stringify(logStore)); } catch (e) {}
     const logContent = el('log-content');
     const time = new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
     const div = document.createElement('div'); div.className = 'log-item';
@@ -894,6 +905,7 @@ function animateValue(obj, start, end, duration, decimals = 0) {
 
 function groupOn(name){return groups[name].every(id=>!!states[id])}
 function draw(){
+    drawDoor();
     document.querySelectorAll("[data-group]").forEach(b=>{
         const isOn = groupOn(b.dataset.group);
         b.classList.toggle("on", isOn);
@@ -908,6 +920,8 @@ function draw(){
     updateEnergy();
 }
 
+let fanDragging = false, fanLast = 100;
+function fanSpeedDraw(v) { if (fanDragging || v == null) return; fanLast = v; el("fanSpeed").value = v; el("fanSpeedVal").textContent = v + "%"; }
 let speedDragging = false;
 function speedDraw(p){
     if (speedDragging || p == null) return;
@@ -941,6 +955,7 @@ function sensor(r, isRealtime = false){
 async function load(){ await loadRole();
     let [a,g,s]=await Promise.all([sb.from("device_states").select("device_id,is_on"),sb.from("gate_state").select("*").eq("id",1).maybeSingle(),sb.from("sensor_readings").select("*").order("recorded_at",{ascending:false}).limit(1)]);
     if(a.error)throw a.error;if(g.error)throw g.error;
+    sb.from("device_states").select("speed").eq("device_id","bedroom_fan").maybeSingle().then(r=>{ if(!r.error&&r.data) fanSpeedDraw(r.data.speed); }).catch(()=>{});
     a.data.forEach(r=>states[r.device_id]=r.is_on);draw(); document.body.classList.remove("loading"); if(g.data){gateDraw(g.data.state); speedDraw(g.data.speed);}
     
     if(s.data?.length){ 
@@ -954,7 +969,7 @@ async function load(){ await loadRole();
     if(heartbeatTimer)clearInterval(heartbeatTimer); heartbeatTimer=setInterval(refreshEspStatus,15000);
     
     channel=sb.channel("smartnest")
-    .on("postgres_changes",{event:"*",schema:"public",table:"device_states"},p=>{if(p.new?.device_id){states[p.new.device_id]=p.new.is_on;draw()}})
+    .on("postgres_changes",{event:"*",schema:"public",table:"device_states"},p=>{if(p.new?.device_id){states[p.new.device_id]=p.new.is_on;draw(); if(p.new.device_id==="bedroom_fan") fanSpeedDraw(p.new.speed);}})
     .on("postgres_changes",{event:"*",schema:"public",table:"gate_state"},p=>{ speedDraw(p.new?.speed); if(p.new?.state) { gateDraw(p.new.state); showToast("Gate: " + p.new.state, 'info'); logEvent(`Gate set to ${p.new.state}`); } })
     .on("postgres_changes",{event:"INSERT",schema:"public",table:"sensor_readings"},p=>sensor(p.new, true)) // Pass true for Realtime!
     .subscribe(st=>el("status").textContent="Supabase: "+st);
@@ -966,6 +981,14 @@ async function setGroup(name,on){ if(!requireControl() || !deviceReady()) return
     logEvent(`${name.charAt(0).toUpperCase() + name.slice(1)} turned ${on?'ON':'OFF'}`);
     return true;
 }
+async function setDoor(open) {
+    if (!requireControl() || !deviceReady()) return false;
+    const { data, error } = await sb.from("device_states").update({ is_on: open, updated_at: new Date().toISOString() }).eq("device_id", "main_door").select();
+    if (error) { showToast(error.message, "error"); return false; }
+    if (!data || !data.length) { showToast("Door not saved: add the main_door row in Supabase (device_states) first", "error"); return false; }
+    states["main_door"] = open; drawDoor(); showToast(open ? "Door opening" : "Door closing", "success"); logEvent("Main door " + (open ? "opened" : "closed")); return true;
+}
+function drawDoor() { const d = el("doorState"); if (d) d.textContent = "DOOR: " + (states["main_door"] ? "OPEN" : "CLOSED"); }
 async function gate(s){ if(!requireControl() || !deviceReady()) return false; 
     let {error}=await sb.from("gate_state").update({state:s,updated_at:new Date().toISOString()}).eq("id",1); if(error){showToast(error.message, 'error');return false} gateDraw(s); 
     logEvent(`Gate commanded: ${s.replace('_',' ')}`);
@@ -1113,16 +1136,38 @@ setInterval(() => {
 }, 5000);
 
 el("exportLog").onclick = () => {
-    const rows = [["time", "event"]].concat(Array.from(document.querySelectorAll("#log-content .log-item")).reverse().map(d => [d.querySelector(".log-time").textContent, d.querySelector(".log-msg").textContent]));
-    const csv = rows.map(r => r.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(",")).join("\n");
-    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = "smartnest-activity.csv"; a.click(); URL.revokeObjectURL(a.href);
+    if (!logStore.length) { showToast("No activity recorded yet", "error"); return; }
+    const q = v => '"' + String(v).replace(/"/g, '""') + '"';
+    const rows = [["date", "time", "event"]].concat(logStore.map(e => { const d = new Date(e.t); return [d.toLocaleDateString(), d.toLocaleTimeString(), e.m]; }));
+    const csv = "\ufeff" + rows.map(r => r.map(q).join(",")).join("\r\n");
+    const a = document.createElement("a"); a.href = window.URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    a.download = "smartnest-activity-" + new Date().toISOString().slice(0, 10) + ".csv";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => window.URL.revokeObjectURL(a.href), 3000);
+    showToast("Downloaded " + logStore.length + " events", "success");
 };
+// show the saved events in the panel after a reload
+if (logStore.length) { el("log-content").textContent = ""; logStore.slice(-30).forEach(e => { const d = document.createElement("div"); d.className = "log-item"; const t = document.createElement("span"); t.className = "log-time"; t.textContent = new Date(e.t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); const m = document.createElement("span"); m.className = "log-msg"; m.textContent = e.m; d.append(t, m); el("log-content").prepend(d); }); }
 
 { const f = el("form"), wrap = document.createElement("div"); wrap.className = "login-form";
   Array.from(f.childNodes).filter(n => n !== closeX).forEach(n => wrap.appendChild(n));
   const art = document.createElement("div"); art.className = "login-art";
   art.innerHTML = '<div class="brand">⌂ SmartNest</div><h2>Control your home from anywhere.</h2><ul><li>Rooms and gate in real time</li><li>Live temperature and humidity</li><li>Roles for family and guests</li></ul>';
   f.append(art, wrap); }
+
+el("doorOpen").onclick = () => setDoor(true);
+el("doorClose").onclick = () => setDoor(false);
+
+// ===== bedroom fan speed =====
+el("fanSpeed").oninput = e => { fanDragging = true; el("fanSpeedVal").textContent = e.target.value + "%"; };
+el("fanSpeed").onchange = async e => {
+    fanDragging = false;
+    if (!requireControl() || !deviceReady()) { fanSpeedDraw(fanLast); return; }
+    const v = parseInt(e.target.value, 10);
+    const { error } = await sb.from("device_states").update({ speed: v, updated_at: new Date().toISOString() }).eq("device_id", "bedroom_fan");
+    if (error) { showToast(/speed/i.test(error.message) ? "Run the fan-speed SQL in Supabase first" : error.message, "error"); fanSpeedDraw(fanLast); return; }
+    fanLast = v; logEvent("Bedroom fan speed set to " + v + "%");
+};
 
 // ===== sidebar extras + phone drawer =====
 function sbRefresh() {
@@ -1175,6 +1220,7 @@ document.querySelectorAll(".feat,.lp-head,.pv").forEach((n, i) => { n.classList.
 function buildCmds() {
     const c = [];
     Object.keys(groups).forEach(g => { c.push({ i: "💡", t: "Turn on " + g, run: () => setGroup(g, true) }); c.push({ i: "🌙", t: "Turn off " + g, run: () => setGroup(g, false) }); });
+    c.push({ i: "🚪", t: "Open door", run: () => setDoor(true) }, { i: "🚪", t: "Close door", run: () => setDoor(false) });
     c.push({ i: "🚪", t: "Open gate", run: () => gate("moving_open") }, { i: "🚪", t: "Close gate", run: () => gate("moving_close") }, { i: "✋", t: "Stop gate", run: () => gate("stopped") });
     c.push({ i: "🌙", t: "Scene: Good night", run: () => runScene("night") }, { i: "🚪", t: "Scene: Leaving home", run: () => runScene("leave") }, { i: "🏠", t: "Scene: Welcome home", run: () => runScene("home") });
     c.push({ i: "🆘", t: "Panic: turn everything off", run: () => el("panicBtn")?.click() }, { i: "🎨", t: "Change accent colour", run: () => el("themeBtn")?.click() }, { i: "📜", t: "Open activity log", run: () => el("logBtn")?.click() }, { i: "ℹ️", t: "How it works", run: () => { location.hash = "#how"; } });
