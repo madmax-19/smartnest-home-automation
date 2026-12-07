@@ -1,4 +1,4 @@
-const CACHE = "smartnest-v4";
+const CACHE = "smartnest-v5";
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(["./", "manifest.webmanifest", "icon-192.png", "icon-512.png"])).catch(() => {}));
   self.skipWaiting();
