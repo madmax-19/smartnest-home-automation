@@ -607,7 +607,7 @@ body.test-mode.device-offline .scenes,body.test-mode.device-offline .rooms,body.
 <div class="room tilt"><h3>🛏️ Bedroom</h3><div class="dev" id="dev-bedroom"><span class="dev-text"><span class="icon-bulb">💡</span> LED + <span class="icon-fan">🌀</span> Fan</span> <button class="switch" data-group="bedroom"></button></div><div class="fan-speed"><span class="muted">🌀 Fan speed</span><input type="range" id="fanSpeed" min="20" max="100" step="5" value="100"><b id="fanSpeedVal">100%</b></div></div>
 <div class="room tilt"><h3>🍽️ Dining room</h3><div class="dev" id="dev-dining"><span class="dev-text"><span class="icon-bulb">💡</span> LED</span> <button class="switch" data-group="dining"></button></div><div class="display">16×2 LCD<br><span id="lcd">TEMP: -- C</span></div></div>
 <div class="room tilt"><h3>🍳 Kitchen</h3><div class="dev" id="dev-kitchen"><span class="dev-text"><span class="icon-bulb">💡</span> LED + <span class="icon-fan">🌀</span> Fan</span> <button class="switch" data-group="kitchen"></button></div></div>
-<div class="room tilt"><h3>🛋️ Living room</h3><div class="dev" id="dev-living"><span class="dev-text"><span class="icon-bulb">💡</span> LED</span> <button class="switch" data-group="living"></button></div><div class="display">1.3″ OLED<br><span id="oled">Waiting...</span></div></div>
+<div class="room tilt"><h3>🛋️ Living room</h3><div class="display">1.3″ OLED<br><span id="oled">Waiting...</span></div></div>
 
 <div class="room tilt" id="doorCard"><h3>🚪 Main door</h3>
 <div class="display" id="doorState" style="text-align:center; font-size:14px; margin-bottom:14px;">DOOR: CLOSED</div>
@@ -617,7 +617,8 @@ body.test-mode.device-offline .scenes,body.test-mode.device-offline .rooms,body.
 <div class="display" id="gateDetail" style="text-align:center; font-size:14px; margin-bottom:10px;">GATE: CLOSED</div>
 <div class="gate-container" id="gateContainer"><div class="gate-panel left"></div><div class="gate-panel right"></div></div>
 <p style="display:flex;gap:8px;flex-wrap:wrap;margin-top:15px;"><button class="btn primary" data-gate="moving_open">Open</button><button class="btn" data-gate="moving_close">Close</button><button class="btn danger" data-gate="stopped">Stop</button></p>
-<div style="margin-top:14px;display:flex;align-items:center;gap:10px;"><span class="muted" style="font-size:13px;">Speed</span><input type="range" id="gateSpeed" min="30" max="100" step="5" value="60" style="flex:1;accent-color:var(--accent1);"><b id="gateSpeedVal" style="min-width:44px;text-align:right;">60%</b></div>
+<div style="margin-top:14px;display:flex;align-items:center;gap:10px;"><span class="muted" style="font-size:13px;">Speed</span><input type="range" id="gateSpeed" min="40" max="55" step="5" value="40" style="flex:1;accent-color:var(--accent1);"><b id="gateSpeedVal" style="min-width:44px;text-align:right;">40%</b></div>
+<small class="muted" style="display:block;margin-top:6px;">Note: set the gate speed between 40 and 55. The speed you set is saved and stays until someone changes it.</small>
 <label class="muted" style="font-size:13px;display:flex;gap:8px;align-items:center;margin-top:10px;"><input type="checkbox" id="autoClose"> Auto-close 2 min after opening (while this page is open)</label>
 </div>
 </section>
@@ -985,16 +986,20 @@ function draw(){
     const currentVal = parseInt(activeEl.textContent.split(' /')[0]);
     if (currentVal !== active) animateValue(activeEl, currentVal, active, 500);
     activeEl.innerHTML = active + " / 5"; 
-    el("oled").textContent=active+" rooms ON";
+    el("oled").textContent="SYSTEM STATUS · Rooms: "+active+"/5";
     updateEnergy();
 }
 
 let fanDragging = false, fanLast = 100;
 function fanSpeedDraw(v) { if (fanDragging || v == null) return; fanLast = v; el("fanSpeed").value = v; el("fanSpeedVal").textContent = v + "%"; }
 let speedDragging = false;
+const GATE_MIN = 40, GATE_MAX = 55;
+const clampGate = v => Math.max(GATE_MIN, Math.min(GATE_MAX, Math.round(v / 5) * 5));
 function speedDraw(p){
     if (speedDragging || p == null) return;
+    p = clampGate(p);
     el("gateSpeed").value = p; el("gateSpeedVal").textContent = p + "%";
+    try { localStorage.setItem("gateSpeed", p); } catch (e) {}
 }
 function gateDraw(s){
     currentGateState = s; gateWatch(s);
@@ -1058,11 +1063,18 @@ async function setDoor(open) {
     states["main_door"] = open; drawDoor(); showToast(open ? "Door opening" : "Door closing", "success"); logEvent("Main door " + (open ? "opened" : "closed")); return true;
 }
 function drawDoor() { const d = el("doorState"); if (d) d.textContent = "DOOR: " + (states["main_door"] ? "OPEN" : "CLOSED"); }
+function fanErrorMsg(error) {
+    const m = (error && error.message) || "";
+    if (/column|schema cache|speed/i.test(m)) return "Fan speed column missing. Run database/10_fix_fan_and_gate_speed.sql in Supabase";
+    if (/row-level|permission|policy/i.test(m)) return "Not allowed to change fan speed with this account";
+    if (m) return m;
+    return "Bedroom fan row not found or not allowed. Run database/10_fix_fan_and_gate_speed.sql in Supabase";
+}
 async function setFanSpeed(v) {
     if (!requireControl() || !deviceReady()) return false;
     v = Math.max(20, Math.min(100, Math.round(v / 5) * 5));
     const { data, error } = await sb.from("device_states").update({ speed: v, updated_at: new Date().toISOString() }).eq("device_id", "bedroom_fan").select();
-    if (error || !data || !data.length) { showToast("Fan speed not saved. Run the fan-speed SQL in Supabase first", "error"); return false; }
+    if (error || !data || !data.length) { showToast(fanErrorMsg(error), "error"); return false; }
     fanLast = v; fanSpeedDraw(v); logEvent("Bedroom fan speed set to " + v + "%"); showToast("Fan speed " + v + "%", "success"); return true;
 }
 async function gate(s){ if(!requireControl() || !deviceReady()) return false; 
@@ -1075,10 +1087,11 @@ document.querySelectorAll("[data-group]").forEach(b=>b.onclick=()=>setGroup(b.da
 document.querySelectorAll("[data-gate]").forEach(b=>b.onclick=()=>gate(b.dataset.gate));
 el("gateSpeed").oninput = e => { speedDragging = true; el("gateSpeedVal").textContent = e.target.value + "%"; };
 el("gateSpeed").onchange = async e => {
-    if (!requireControl()) { speedDragging = false; return; }
-    const v = parseInt(e.target.value, 10); speedDragging = false;
-    const {error} = await sb.from("gate_state").update({speed: v, updated_at: new Date().toISOString()}).eq("id", 1);
-    if (error) { showToast(error.message, "error"); return; }
+    if (!requireControl()) { speedDragging = false; speedDraw(parseInt(localStorage.getItem("gateSpeed") || GATE_MIN, 10)); return; }
+    const v = clampGate(parseInt(e.target.value, 10)); speedDragging = false;
+    const {data, error} = await sb.from("gate_state").update({speed: v, updated_at: new Date().toISOString()}).eq("id", 1).select();
+    if (error || !data || !data.length) { showToast(error ? error.message : "Gate speed not saved. Run database/10_fix_fan_and_gate_speed.sql in Supabase", "error"); return; }
+    speedDraw(v); showToast("Gate speed " + v + "%", "success");
     logEvent(`Gate speed set to ${v}%`);
 };
 el("allon").onclick=async()=>{if(!requireControl()||!deviceReady())return;for(const name of Object.keys(groups))if(!groupOn(name))await setGroup(name,true);showToast("All rooms ON", 'success')};
@@ -1243,11 +1256,8 @@ el("doorClose").onclick = () => setDoor(false);
 el("fanSpeed").oninput = e => { fanDragging = true; el("fanSpeedVal").textContent = e.target.value + "%"; };
 el("fanSpeed").onchange = async e => {
     fanDragging = false;
-    if (!requireControl() || !deviceReady()) { fanSpeedDraw(fanLast); return; }
     const v = parseInt(e.target.value, 10);
-    const { error } = await sb.from("device_states").update({ speed: v, updated_at: new Date().toISOString() }).eq("device_id", "bedroom_fan");
-    if (error) { showToast(/speed/i.test(error.message) ? "Run the fan-speed SQL in Supabase first" : error.message, "error"); fanSpeedDraw(fanLast); return; }
-    fanLast = v; logEvent("Bedroom fan speed set to " + v + "%");
+    if (!(await setFanSpeed(v))) fanSpeedDraw(fanLast);
 };
 
 // ===== offline test mode (only for the admin who has offline_override = true) =====
