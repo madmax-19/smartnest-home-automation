@@ -51,10 +51,8 @@ header{position:sticky; top:10px; z-index:100; display:flex;justify-content:spac
 /* Animated Icons */
 .icon-bulb { transition: 0.3s; filter: grayscale(1) brightness(0.5); display:inline-block;}
 .icon-fan { transition: 0.3s; display:inline-block; }
-.icon-fridge { transition: 0.3s; filter: grayscale(1) brightness(0.5); display:inline-block;}
 .dev.is-on .icon-bulb { filter: grayscale(0) drop-shadow(0 0 8px yellow); }
 .dev.is-on .icon-fan { animation: spin 1s linear infinite; }
-.dev.is-on .icon-fridge { filter: grayscale(0) drop-shadow(0 0 8px var(--accent1)); }
 @keyframes spin { 100% { transform: rotate(360deg); } }
 
 /* Glowing Switches */
@@ -411,6 +409,16 @@ body.menu-open #ai-chat-btn,body.menu-open #ai-chat-window{display:none!importan
 }
 #toast-container,#toast-container *{pointer-events:none}
 .fan-speed{display:flex;align-items:center;gap:10px;margin-top:14px}.fan-speed input{flex:1;accent-color:var(--accent1)}.fan-speed b{min-width:44px;text-align:right}
+#testBanner{margin:0 0 16px;padding:12px 16px;border-radius:14px;background:color-mix(in srgb,var(--yellow) 14%,var(--card));border:1px solid var(--yellow);font-size:14px}
+body.test-mode.device-offline .scenes,body.test-mode.device-offline .rooms,body.test-mode.device-offline #allon,body.test-mode.device-offline #alloff{opacity:1;pointer-events:auto;filter:none}
+.board-tabs{display:flex;gap:8px;margin:16px 0 10px;flex-wrap:wrap}
+.board-tabs button{padding:8px 16px;border-radius:999px;background:var(--surface2);color:var(--txt);border:1px solid var(--line);cursor:pointer;font-weight:600;font-size:14px}
+.board-tabs button.on{background:var(--accent1);color:#fff;border-color:var(--accent1)}
+.board-panel{display:none}.board-panel.on{display:block}
+.pin-table{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0}
+.pin-table th,.pin-table td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.pin-table th{color:var(--muted);font-weight:600}
+.about code{background:var(--surface2);padding:1px 6px;border-radius:6px;font-size:12px}
 </style></head><body class="loading landing checking">
 
 <div id="weather-bg"></div>
@@ -471,8 +479,8 @@ body.menu-open #ai-chat-btn,body.menu-open #ai-chat-window{display:none!importan
   <button class="btn primary landing-only" data-open-login="in">Sign in</button>
   <button class="btn app-only" id="cmdkBtn" title="Command palette (Ctrl+K)">⌘K</button>
   <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-    <span class="esp-indicator" id="espStatus"><i class="esp-dot"></i><span id="espStatusText">ESP8266</span></span>
-    <span class="esp-indicator" id="esp32Status"><i class="esp-dot"></i><span id="esp32StatusText">ESP32</span></span>
+    <span class="esp-indicator hidden" id="esp32Status"><i class="esp-dot"></i><span id="esp32StatusText">ESP32</span></span>
+    <span class="esp-indicator hidden" id="espStatus"><i class="esp-dot"></i><span id="espStatusText">ESP8266</span></span>
     <span class="status hidden" id="status">Offline</span>
     
     <div id="authControls" class="hidden" style="display:flex; gap:10px; flex-wrap:wrap; justify-content:center;">
@@ -486,14 +494,16 @@ body.menu-open #ai-chat-btn,body.menu-open #ai-chat-window{display:none!importan
       <button class="btn" id="logout" style="padding:8px 14px; font-size:13px;">Sign out</button>
     </div>
   </div>
-<div id="profileMenu" class="hidden"><small class="muted">Signed in as</small><b id="pEmail"></b><span id="pRole" class="role-pill"></span></div>
+<div id="profileMenu" class="hidden"><small class="muted">Signed in as</small><b id="pEmail"></b><span id="pRole" class="role-pill"></span>
+  <label id="testRow" class="hidden" style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:13px;"><input type="checkbox" id="testMode"> Offline test mode</label></div>
 </header>
 
+<div id="testBanner" class="hidden">🧪 Test mode: commands are sent even though no board is online. Switches and the door run when a board reconnects. Gate commands are cancelled by the board for safety.</div>
 <div id="guestBanner" class="hidden">👀 View-only guest account. You can see everything, but an admin has to give you control access.</div>
 <div id="offlineBanner" class="hidden">⚠️ No board is online — controls are paused so no old command runs when a board reconnects.</div>
 
 <section class="lp-hero" id="top" data-page="home">
-<span class="lp-badge">IoT home automation · ESP32 · Supabase</span>
+<span class="lp-badge">IoT home automation · ESP32 / ESP8266 · Supabase</span>
 <h1>Your home,<br><span class="grad">connected.</span></h1>
 <p>SmartNest lets you control lights, fans and an automatic gate from anywhere, with live sensors, scenes and safety alerts in one dashboard.</p>
 <div class="lp-cta"><button class="btn primary lp-big" data-open-login="in">Sign in</button><button class="btn lp-big" data-open-login="up">Create account</button></div>
@@ -502,13 +512,14 @@ body.menu-open #ai-chat-btn,body.menu-open #ai-chat-window{display:none!importan
 <div class="lp-steps">
 <div class="card step"><div class="n">1</div><h3>Tap a switch</h3><p class="muted">Use the dashboard from any phone or laptop, anywhere.</p></div>
 <div class="card step"><div class="n">2</div><h3>The cloud relays it</h3><p class="muted">Supabase stores the command and syncs it in real time.</p></div>
-<div class="card step"><div class="n">3</div><h3>The ESP32 acts</h3><p class="muted">The board switches the relay or moves the gate and reports back.</p></div>
+<div class="card step"><div class="n">3</div><h3>The board acts</h3><p class="muted">The board switches the relay or moves the gate and reports back.</p></div>
 </div>
-<div class="lp-stack"><span>ESP32</span><span>Supabase</span><span>Render</span><span>HTML · CSS · JS</span><span>DHT11</span><span>L298N motor driver</span></div>
+<div class="lp-stack"><span>ESP32</span><span>ESP8266</span><span>Supabase</span><span>Render</span><span>HTML · CSS · JS</span><span>DHT11</span><span>L298N motor driver</span></div>
 <div class="lp-faq">
 <div class="lp-head" style="margin:0 0 8px"><small>FAQ</small><h2>Good to know</h2></div>
 <details><summary>Do I need an account?</summary><p>Yes. Sign up to see the dashboard. An admin can then give you control access, otherwise you get a view-only guest account.</p></details>
-<details><summary>What happens if the ESP32 is offline?</summary><p>Controls pause and commands are blocked, so nothing runs unexpectedly when the board reconnects.</p></details>
+<details><summary>What happens if the board is offline?</summary><p>Controls pause and commands are blocked, so nothing runs unexpectedly when the board reconnects. One admin account that the owner has switched on in Supabase can still test the dashboard with Offline test mode.</p></details>
+<details><summary>Can I use an ESP8266 instead of an ESP32?</summary><p>Yes. The dashboard and database are the same. Open the <b>How it works</b> page to see the ESP8266 pin map and how it differs from the ESP32 build.</p></details>
 <details><summary>Can I use it on my phone?</summary><p>Yes. It works in any browser and can be installed like an app.</p></details>
 <details><summary>Is it safe to share?</summary><p>Accounts have roles (admin, operator, guest), and the database only accepts control commands from authorised accounts.</p></details>
 </div>
@@ -595,7 +606,7 @@ body.menu-open #ai-chat-btn,body.menu-open #ai-chat-window{display:none!importan
 <div class="room tilt"><h3>🚿 Bathroom</h3><div class="dev" id="dev-bathroom"><span class="dev-text"><span class="icon-bulb">💡</span> LED</span> <button class="switch" data-group="bathroom"></button></div></div>
 <div class="room tilt"><h3>🛏️ Bedroom</h3><div class="dev" id="dev-bedroom"><span class="dev-text"><span class="icon-bulb">💡</span> LED + <span class="icon-fan">🌀</span> Fan</span> <button class="switch" data-group="bedroom"></button></div><div class="fan-speed"><span class="muted">🌀 Fan speed</span><input type="range" id="fanSpeed" min="20" max="100" step="5" value="100"><b id="fanSpeedVal">100%</b></div></div>
 <div class="room tilt"><h3>🍽️ Dining room</h3><div class="dev" id="dev-dining"><span class="dev-text"><span class="icon-bulb">💡</span> LED</span> <button class="switch" data-group="dining"></button></div><div class="display">16×2 LCD<br><span id="lcd">TEMP: -- C</span></div></div>
-<div class="room tilt"><h3>🍳 Kitchen</h3><div class="dev" id="dev-kitchen"><span class="dev-text"><span class="icon-bulb">💡</span> LED + <span class="icon-fridge">🧊</span> Fridge + <span class="icon-fan">🌀</span> Fan</span> <button class="switch" data-group="kitchen"></button></div></div>
+<div class="room tilt"><h3>🍳 Kitchen</h3><div class="dev" id="dev-kitchen"><span class="dev-text"><span class="icon-bulb">💡</span> LED + <span class="icon-fan">🌀</span> Fan</span> <button class="switch" data-group="kitchen"></button></div></div>
 <div class="room tilt"><h3>🛋️ Living room</h3><div class="dev" id="dev-living"><span class="dev-text"><span class="icon-bulb">💡</span> LED</span> <button class="switch" data-group="living"></button></div><div class="display">1.3″ OLED<br><span id="oled">Waiting...</span></div></div>
 
 <div class="room tilt" id="doorCard"><h3>🚪 Main door</h3>
@@ -613,9 +624,49 @@ body.menu-open #ai-chat-btn,body.menu-open #ai-chat-window{display:none!importan
 
 <section class="card about" id="how" style="margin-top:16px;">
 <h3 style="margin-top:0">How SmartNest works</h3>
-<div class="flow"><span class="chip">📱 Dashboard<br><small>HTML · JS · Render</small></span><span class="arrow">⇄</span><span class="chip">☁️ Supabase<br><small>Database · Auth · Realtime</small></span><span class="arrow">⇄</span><span class="chip">🔌 ESP32<br><small>Relays · Gate · Sensors</small></span></div>
-<p class="muted" style="margin:0">The dashboard and the ESP32 never talk to each other directly. Both read and write the same Supabase tables, so you can control your home from anywhere with an internet connection.</p>
-<details><summary>Hardware used</summary><p>ESP32 Dev Module · DHT11 temperature &amp; humidity sensor · 16x2 I2C LCD · 1.3&quot; SH1106 OLED · L298N motor driver with DC gear motors · 2 limit switches · LED/relay outputs</p></details>
+<div class="flow"><span class="chip">📱 Dashboard<br><small>HTML · JS · Render</small></span><span class="arrow">⇄</span><span class="chip">☁️ Supabase<br><small>Database · Auth · Realtime</small></span><span class="arrow">⇄</span><span class="chip">🔌 ESP32 or ESP8266<br><small>Relays · Gate · Door · Sensors</small></span></div>
+<p class="muted" style="margin:0">The dashboard and the board never talk to each other directly. Both read and write the same Supabase tables, so you can control your home from anywhere with an internet connection. You can build it with either board. Run <b>one board at a time</b>, because both would drive the same outputs.</p>
+
+<div class="board-tabs" role="tablist"><button type="button" class="on" data-board="esp32">ESP32 (full build)</button><button type="button" data-board="esp8266">ESP8266 (budget build)</button></div>
+
+<div class="board-panel on" id="bp-esp32">
+<p class="muted">The main build. It runs every feature: 5 room outputs, the bedroom fan with a speed slider, the kitchen fan, the front-door servo, the timed automatic gate, the DHT11 sensor, a 16x2 LCD and a 1.3&quot; OLED.</p>
+<table class="pin-table"><tr><th>Function</th><th>ESP32 GPIO</th></tr>
+<tr><td>DHT11</td><td>27</td></tr>
+<tr><td>LCD I2C (SDA / SCL)</td><td>21 / 22</td></tr>
+<tr><td>OLED CLK, MOSI, DC, CS, RESET</td><td>13, 14, 17, 32, 16</td></tr>
+<tr><td>Room outputs: bathroom, bedroom, dining, kitchen, living</td><td>18, 19, 23, 25, 26</td></tr>
+<tr><td>Bedroom fan (PWM, same pin as the bedroom output)</td><td>19</td></tr>
+<tr><td>Kitchen fan (same pin as the kitchen output)</td><td>25</td></tr>
+<tr><td>Gate motor: IN1, IN2, ENA (PWM)</td><td>12, 4, 5</td></tr>
+<tr><td>Limit switches: open, close (optional)</td><td>33, 15</td></tr>
+<tr><td>Door servo signal</td><td>2</td></tr></table>
+<details><summary>Hardware used</summary><p>ESP32 Dev Module · DHT11 · 16x2 I2C LCD · 1.3&quot; SH1106 OLED · L298N motor driver with a DC gear motor · SG90 servo · small DC fans · LED/relay outputs · LM2596 5V converter</p></details>
+</div>
+
+<div class="board-panel" id="bp-esp8266">
+<p class="muted">The budget build (NodeMCU or Wemos D1 mini). It uses the same dashboard, the same Supabase tables and the same commands. The ESP8266 has far fewer pins, so four of the five room outputs go through a <b>PCF8574 I2C expander</b>. There is no OLED, and the gate moves by timer instead of limit switches.</p>
+<table class="pin-table"><tr><th>Function</th><th>NodeMCU pin</th><th>GPIO</th></tr>
+<tr><td>I2C SDA / SCL (LCD 0x27 and expander 0x20)</td><td>D2 / D1</td><td>4 / 5</td></tr>
+<tr><td>DHT11</td><td>D4</td><td>2</td></tr>
+<tr><td>Bedroom output and fan (PWM)</td><td>D6</td><td>12</td></tr>
+<tr><td>Bathroom, dining, kitchen, living (PCF8574 pins P0 to P3)</td><td>expander</td><td>-</td></tr>
+<tr><td>Gate motor: IN1, IN2, ENA (PWM)</td><td>D5, D7, D8</td><td>14, 13, 15</td></tr>
+<tr><td>Door servo signal</td><td>D3</td><td>0</td></tr>
+<tr><td>Spare</td><td>D0</td><td>16</td></tr></table>
+<details open><summary>How the ESP8266 works</summary>
+<p>1. It joins Wi-Fi and signs in to Supabase with the device account.<br>
+2. Every 3 seconds it reads <code>device_states</code> and switches the outputs.<br>
+3. Every 2 seconds it reads <code>gate_state</code>. When told to open or close, it runs the motor for the time needed to travel the 15 cm gap, then stops and reports the result.<br>
+4. While the gate is moving it skips slow HTTPS work, so the stop time stays accurate.<br>
+5. Every 20 seconds it sends a heartbeat as <code>smartnest_esp8266</code>, so the dashboard shows an <b>ESP8266</b> status pill. DHT11 readings go up every 30 seconds.</p></details>
+<details><summary>Differences from the ESP32 build</summary>
+<p>No OLED screen and no limit switches (timed gate only). The expander outputs switch to GND, so use active-low relay modules, or LEDs wired from +V through a resistor into the expander pin. HTTPS is slower on the ESP8266, so the Stop button can be a second or two late while the gate moves.</p></details>
+<details><summary>Hardware used</summary><p>NodeMCU ESP8266 or Wemos D1 mini · DHT11 · 16x2 I2C LCD with a level shifter · PCF8574 expander · L298N motor driver with a DC gear motor · SG90 servo · small DC fan with a transistor · 5V converter</p></details>
+<p class="muted" style="margin:8px 0 0">The firmware, libraries and wiring notes are in <code>firmware/smartnest_esp8266/</code> and <code>docs/ESP8266.md</code> in the GitHub project.</p>
+</div>
+
+<details><summary>Offline test mode (one admin only)</summary><p>When no board is online, the dashboard blocks commands so nothing runs unexpectedly later. The owner can switch on <b>Offline test mode</b> for one chosen admin account in Supabase (<code>offline_override</code>). That admin gets a checkbox in the profile menu. Other admins, operators and guests stay blocked.</p></details>
 </section>
 
 <section class="card admin-only" id="adminPage" data-page="admin">
@@ -624,7 +675,7 @@ body.menu-open #ai-chat-btn,body.menu-open #ai-chat-window{display:none!importan
 <div id="userList"></div>
 </section>
 
-<footer class="lp-footer"><span><b style="color:var(--txt)">⌂ SmartNest</b> · IoT home automation project</span><span>Built with ESP32 and Supabase</span></footer>
+<footer class="lp-footer"><span><b style="color:var(--txt)">⌂ SmartNest</b> · IoT home automation project</span><span>Built with ESP32 / ESP8266 and Supabase</span></footer>
 </div>
 
 <div id="cmdk" class="hidden"><div class="cmdk-box"><input id="cmdkInput" placeholder="Type a command, e.g. open gate" autocomplete="off"><div id="cmdkList"></div></div></div>
@@ -682,7 +733,7 @@ setInterval(() => {
 }, 1000);
 
 // --- ENERGY CONFIG ---
-const wattsMap = { bathroom: 0.12, bedroom: 0.12, dining: 0.06, kitchen: 0.12, living: 0.06, gate: 1.5 };
+const wattsMap = { bathroom: 0.06, bedroom: 0.8, dining: 0.06, kitchen: 1.0, living: 0.06, gate: 1.5 };
 
 // --- 3D PARALLAX TILT EFFECT ---
 if(window.matchMedia("(hover: hover)").matches) {
@@ -732,7 +783,7 @@ async function handleAIChat(text) {
     const t = text.toLowerCase();
     if (t.includes('status') || t.includes('how many rooms')) {
         const active = Object.keys(groups).filter(groupOn).length;
-        addChatMsg(`Currently, ${active} out of 5 rooms are ON. The gate is ${currentGateState}.`, 'ai');
+        addChatMsg(`Currently, ${active} out of 5 rooms are ON. The gate is ${currentGateState.replace('_', ' ')}.`, 'ai');
         return;
     }
     if (t.includes('turn on') || t.includes('turn off')) {
@@ -745,13 +796,21 @@ async function handleAIChat(text) {
         if(!acted) addChatMsg("I couldn't identify which room you want to control.", 'ai');
         return;
     }
+    if (t.includes('door')) {
+        if (t.includes('open')) addChatMsg((await setDoor(true)) ? "Opening the main door." : FAIL, 'ai');
+        else if (t.includes('close')) addChatMsg((await setDoor(false)) ? "Closing the main door." : FAIL, 'ai');
+        else addChatMsg("The main door is " + (states['main_door'] ? 'open' : 'closed'), 'ai');
+        return;
+    }
+    const fsm = t.match(/fan speed.*?(\d+)/);
+    if (fsm) { addChatMsg((await setFanSpeed(parseInt(fsm[1], 10))) ? "Bedroom fan speed set." : FAIL, 'ai'); return; }
     if (t.includes('gate')) {
         if (t.includes('open')) { addChatMsg((await gate('moving_open')) ? "Opening the automatic gate." : FAIL, 'ai'); }
         else if (t.includes('close')) { addChatMsg((await gate('moving_close')) ? "Closing the automatic gate." : FAIL, 'ai'); }
-        else addChatMsg("The gate is currently " + currentGateState, 'ai');
+        else addChatMsg("The gate is currently " + currentGateState.replace("_", " "), 'ai');
         return;
     }
-    addChatMsg("I am a simulated smart home AI. You can ask me to turn rooms on/off, control the gate, or check the status.", 'ai');
+    addChatMsg("I am a simulated smart home AI. You can ask me to turn rooms on/off, open or close the gate and the door, set the fan speed, or check the status.", 'ai');
 }
 
 el('chat-send').onclick = () => {
@@ -807,7 +866,8 @@ function updateEnergy() {
     el('energy-bar').style.width = `${pct}%`;
 }
 
-const ESP_DEVICES=[{id:"smartnest_esp8266", box:"espStatus",  text:"espStatusText",  label:"ESP8266"},{id:"smartnest_esp32",   box:"esp32Status",text:"esp32StatusText",label:"ESP32"}];
+const ESP_DEVICES=[{id:"smartnest_esp32",   box:"esp32Status",text:"esp32StatusText",label:"ESP32"},
+              {id:"smartnest_esp8266", box:"espStatus",  text:"espStatusText",  label:"ESP8266"}];
 function showToast(message, type = 'info') {
     const container = el('toast-container'); const toast = document.createElement('div'); toast.className = 'toast';
     toast.innerHTML = (type === 'success' ? '✅ ' : type === 'error' ? '⚠️ ' : 'ℹ️ ') + message;
@@ -820,10 +880,17 @@ function setEspStatusFor(boxId, textId, label, online, lastSeen, uptime, ram) {
 }
 async function refreshOneEspStatus(deviceId, boxId, textId, label) {
     const { data, error } = await sb.from("device_heartbeat").select("last_seen, uptime, free_ram").eq("device_id", deviceId).maybeSingle();
-    if (error) { setEspStatusFor(boxId, textId, label, false, null, 0, 0); return; }
+    // a board is only shown once it has sent a heartbeat, so people using just one board see just one pill
+    if (error || !data) { el(boxId).classList.add("hidden"); delete espOnline[boxId]; return; }
+    el(boxId).classList.remove("hidden");
     const seen = data?.last_seen || null; const uptime = data?.uptime || 0; const ram = data?.free_ram || 0; const online = !!seen && (Date.now() - new Date(seen).getTime() < 60000); setEspStatusFor(boxId, textId, label, online, seen, uptime, ram);
 }
-async function refreshEspStatus(){await Promise.all(ESP_DEVICES.map(d=>refreshOneEspStatus(d.id,d.box,d.text,d.label)))}
+async function refreshEspStatus(){
+    await Promise.all(ESP_DEVICES.map(d=>refreshOneEspStatus(d.id,d.box,d.text,d.label)));
+    if (ESP_DEVICES.every(d => el(d.box).classList.contains("hidden"))) {   // no board has ever reported: show the ESP32 as offline
+        el("esp32Status").classList.remove("hidden"); setEspStatusFor("esp32Status", "esp32StatusText", "ESP32", false, null, 0, 0);
+    } else applyOfflineMode(Object.values(espOnline).some(Boolean));
+}
 
 const themes = [ {a1:'#0d9488', a2:'#14b8a6'}, {a1:'#f97316', a2:'#fb923c'}, {a1:'#6366f1', a2:'#818cf8'}, {a1:'#e11d48', a2:'#fb7185'} ];
 let themeIdx = localStorage.getItem('sn_theme') || 0;
@@ -876,6 +943,8 @@ if (SpeechRecognition) {
         if (text.includes('panic') || text.includes('emergency')) { triggerPanic(); return; }
         if (text.includes('all') && text.includes('on')) { el('allon').click(); return; }
         if (text.includes('all') && text.includes('off')) { el('alloff').click(); return; }
+        if (text.includes('door')) { if (text.includes('open')) setDoor(true); else if (text.includes('close')) setDoor(false); return; }
+        const fs = text.match(/fan speed.*?(\d+)/); if (fs) { setFanSpeed(parseInt(fs[1], 10)); return; }
         if (text.includes('gate')) {
             if (text.includes('open')) gate('moving_open'); else if (text.includes('close')) gate('moving_close'); else if (text.includes('stop')) gate('stopped'); return;
         }
@@ -885,10 +954,10 @@ if (SpeechRecognition) {
 
 async function triggerPanic() {
     if (!requireControl()) return;
-    if (!confirm("EMERGENCY: Turn off ALL devices and close the gate?")) return;
+    if (!confirm("EMERGENCY: Turn off ALL devices, stop the gate and close the door?")) return;
     panicBypass = true; showToast('PANIC ACTIVATED', 'error'); logEvent("🚨 PANIC BUTTON ACTIVATED");
     for (const name of Object.keys(groups)) { await setGroup(name, false); }
-    await sb.from("gate_state").update({state: 'stopped', updated_at: new Date().toISOString()}).eq("id",1); el('lockScreen').classList.remove('hidden'); panicBypass = false;
+    await sb.from("gate_state").update({state: 'stopped', updated_at: new Date().toISOString()}).eq("id",1); await setDoor(false); el('lockScreen').classList.remove('hidden'); panicBypass = false;
 }
 el('panicBtn').onclick = triggerPanic;
 
@@ -989,6 +1058,13 @@ async function setDoor(open) {
     states["main_door"] = open; drawDoor(); showToast(open ? "Door opening" : "Door closing", "success"); logEvent("Main door " + (open ? "opened" : "closed")); return true;
 }
 function drawDoor() { const d = el("doorState"); if (d) d.textContent = "DOOR: " + (states["main_door"] ? "OPEN" : "CLOSED"); }
+async function setFanSpeed(v) {
+    if (!requireControl() || !deviceReady()) return false;
+    v = Math.max(20, Math.min(100, Math.round(v / 5) * 5));
+    const { data, error } = await sb.from("device_states").update({ speed: v, updated_at: new Date().toISOString() }).eq("device_id", "bedroom_fan").select();
+    if (error || !data || !data.length) { showToast("Fan speed not saved. Run the fan-speed SQL in Supabase first", "error"); return false; }
+    fanLast = v; fanSpeedDraw(v); logEvent("Bedroom fan speed set to " + v + "%"); showToast("Fan speed " + v + "%", "success"); return true;
+}
 async function gate(s){ if(!requireControl() || !deviceReady()) return false; 
     let {error}=await sb.from("gate_state").update({state:s,updated_at:new Date().toISOString()}).eq("id",1); if(error){showToast(error.message, 'error');return false} gateDraw(s); 
     logEvent(`Gate commanded: ${s.replace('_',' ')}`);
@@ -1035,7 +1111,7 @@ function gateWatch(s) {
             else notify("Gate has been open for 5 minutes");
         }, auto ? AUTO_CLOSE_MS : OPEN_ALERT_MS);
     } else if (s === "moving_open" || s === "moving_close") {
-        gateTimer = setTimeout(() => notify("Gate is still moving after 60 s", "check the limit switch and the gate"), MOVING_ALERT_MS);
+        gateTimer = setTimeout(() => notify("Gate is still moving after 60 s", "check the gate and its travel timing"), MOVING_ALERT_MS);
     }
 }
 try { el("autoClose").checked = localStorage.getItem("sn_autoclose") === "1"; } catch (e) {}
@@ -1046,11 +1122,11 @@ el("autoClose").onchange = e => {
 
 async function runScene(name) {
     if (!requireControl()) return;
-    if (esp32Online === false) { showToast("No board is online", "error"); return; }
+    if (esp32Online === false && !testMode) { showToast("No board is online", "error"); return; }
     const allOff = async () => { for (const g of Object.keys(groups)) if (groupOn(g)) await setGroup(g, false); };
-    if (name === "night") { await allOff(); await gate("moving_close"); }
-    if (name === "leave") { await allOff(); await gate("moving_close"); el("lockScreen").classList.remove("hidden"); }
-    if (name === "home") { await gate("moving_open"); for (const g of ["living", "dining"]) if (groups[g] && !groupOn(g)) await setGroup(g, true); }
+    if (name === "night") { await allOff(); await gate("moving_close"); await setDoor(false); }
+    if (name === "leave") { await allOff(); await gate("moving_close"); await setDoor(false); el("lockScreen").classList.remove("hidden"); }
+    if (name === "home") { await gate("moving_open"); await setDoor(true); for (const g of ["living", "dining"]) if (groups[g] && !groupOn(g)) await setGroup(g, true); }
     logEvent("Scene: " + ({ night: "Good night", leave: "Leaving home", home: "Welcome home" })[name]);
     showToast("Scene applied", "success");
 }
@@ -1068,7 +1144,8 @@ el("form").style.position = "relative"; el("form").prepend(closeX);
 
 // ===== Roles: admin (control) / guest (view only) / device (ESP32 account) =====
 let panicBypass = false, sessionEmail = "";
-function deviceReady() { if (esp32Online === false && !panicBypass) { showToast("No board is online. Command not sent.", "error"); return false; } return true; }
+let testMode = false, canOverride = false;   // offline test mode: only for the admin who has offline_override set in Supabase
+function deviceReady() { if (esp32Online === false && !panicBypass && !testMode) { showToast("No board is online. Command not sent.", "error"); return false; } return true; }
 let userRole = "admin";   // stays admin if the roles table does not exist yet
 const isAdmin = () => userRole === "admin";
 const canControl = () => userRole === "admin" || userRole === "operator";
@@ -1076,8 +1153,11 @@ function requireControl() { if (canControl()) return true; showToast("View-only 
 async function loadRole() {
     try {
         const { data: { session } } = await sb.auth.getSession(); sessionEmail = session?.user?.email || "";
-        const { data, error } = await sb.from("user_roles").select("role").eq("user_id", session?.user?.id).maybeSingle();
+        let q = await sb.from("user_roles").select("role,offline_override").eq("user_id", session?.user?.id).maybeSingle();
+        if (q.error) q = await sb.from("user_roles").select("role").eq("user_id", session?.user?.id).maybeSingle();   // column not added yet
+        const { data, error } = q;
         userRole = error ? "admin" : (data?.role || "guest");
+        canOverride = !error && userRole === "admin" && !!data?.offline_override;
     } catch (e) { userRole = "admin"; }
     document.body.dataset.role = userRole;
     el("profileInitial").textContent = (sessionEmail[0] || "?").toUpperCase(); el("pEmail").textContent = sessionEmail || "Unknown"; el("pRole").textContent = userRole;
@@ -1085,6 +1165,7 @@ async function loadRole() {
       const nm = (sessionEmail.split("@")[0] || "").replace(/[._-]+/g, " ").replace(/\d+/g, "").trim();
       const h1 = document.querySelector(".hero h1"); if (h1) h1.textContent = nm ? part + ", " + nm.charAt(0).toUpperCase() + nm.slice(1) + "." : part + "."; }
     el("guestBanner").classList.toggle("hidden", canControl());
+    el("testRow").classList.toggle("hidden", !canOverride);
     route();
 }
 async function loadUsers() {
@@ -1168,6 +1249,18 @@ el("fanSpeed").onchange = async e => {
     if (error) { showToast(/speed/i.test(error.message) ? "Run the fan-speed SQL in Supabase first" : error.message, "error"); fanSpeedDraw(fanLast); return; }
     fanLast = v; logEvent("Bedroom fan speed set to " + v + "%");
 };
+
+// ===== offline test mode (only for the admin who has offline_override = true) =====
+el("testMode").onchange = e => {
+    testMode = e.target.checked && canOverride; document.body.classList.toggle("test-mode", testMode);
+    el("testBanner").classList.toggle("hidden", !testMode); logEvent("Offline test mode " + (testMode ? "on" : "off")); showToast(testMode ? "Test mode on" : "Test mode off");
+};
+
+// ===== How it works: ESP32 / ESP8266 tabs =====
+document.querySelectorAll(".board-tabs button").forEach(b => b.onclick = () => {
+    document.querySelectorAll(".board-tabs button").forEach(x => x.classList.toggle("on", x === b));
+    document.querySelectorAll(".board-panel").forEach(p => p.classList.toggle("on", p.id === "bp-" + b.dataset.board));
+});
 
 // ===== sidebar extras + phone drawer =====
 function sbRefresh() {

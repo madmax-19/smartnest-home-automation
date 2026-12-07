@@ -12,5 +12,6 @@ Run these files in the Supabase SQL Editor, in this order. Each one is safe to r
 | 6 | `06_door_and_kitchen_fan.sql` | Main door servo and the kitchen fan |
 | 7 | `07_roles.sql` | Roles (admin, guest, device) and the security rules |
 | 8 | `08_operator_role.sql` | Operator role, and locks admin accounts |
+| 9 | `09_offline_override.sql` | Offline test mode for ONE chosen admin. Edit the email in the file first |
 
 After running 7, open Authentication > Users and check the ESP32's account. Make it **device** (or leave it admin).

@@ -38,6 +38,7 @@ const int   GATE_REF_PWM    = 153;    // PWM value (0-255) the speed above was m
 volatile int   gateCmd   = 0;         // 0 = stop, 1 = open, 2 = close (read by the gate task)
 volatile int   gateDone  = 0;         // set by the gate task: 1 = reached open, 2 = reached closed
 volatile float gatePosCm = 0;         // 0 = closed, GATE_GAP_CM = open (assumes gate starts closed)
+bool gateSynced = false;              // false after boot or Wi-Fi loss: the next gate read cancels any old moving command
 
 // ---------- DHT11 & LCD ----------
 #define DHTPIN   27
@@ -332,7 +333,9 @@ void sendSensorReading() {
 // Bedroom fan: a 3V DC motor driven through a transistor on the bedroom pin, speed set from the website.
 // 77..153 of 255 is about 30%..60% duty, which gives roughly 1.5..3 V on the motor from the 5V rail.
 int fanSpeedPct = 100;
-const int FAN_MIN_DUTY = 77, FAN_MAX_DUTY = 153;
+const int FAN_MIN_DUTY = 130, FAN_MAX_DUTY = 255;   // about 51%..100%: below ~50% the RF300 motor stalls, so the slider never goes lower
+const int FAN_KICK_MS = 300;                          // full power for 0.3 s when the fan starts, so it spins up at low speeds
+int lastFanDuty = 0;
 
 // Main door servo (SG90 / MG90S): signal on GPIO 2, power from the 5V converter, common GND, 470 uF across its power.
 const uint8_t SERVO_PIN = 2;
@@ -368,7 +371,11 @@ void applyDeviceStates(const JsonArray& rows) {
   }
   
   bool bath = sBL && bL; bool bed  = sBedL && sBedF && bedL && bedF; bool kit  = sK1 && sK2 && k1 && k2 && (!sKF || kF);
-  writeRelay(BATHROOM_RELAY_PIN, bath); ledcWrite(BEDROOM_RELAY_PIN, bed ? map(fanSpeedPct, 20, 100, FAN_MIN_DUTY, FAN_MAX_DUTY) : 0);
+  writeRelay(BATHROOM_RELAY_PIN, bath); 
+  int fanDuty = bed ? map(fanSpeedPct, 20, 100, FAN_MIN_DUTY, FAN_MAX_DUTY) : 0;
+  if (fanDuty > 0 && lastFanDuty == 0) { ledcWrite(BEDROOM_RELAY_PIN, 255); delay(FAN_KICK_MS); }   // kick-start
+  if (fanDuty != lastFanDuty) { Serial.printf("Bedroom fan duty: %d/255\n", fanDuty); lastFanDuty = fanDuty; }
+  ledcWrite(BEDROOM_RELAY_PIN, fanDuty);
   writeRelay(DINING_RELAY_PIN, din); writeRelay(KITCHEN_RELAY_PIN, kit); writeRelay(LIVING_RELAY_PIN, liv);
   
   activeRooms = (bath?1:0) + (bed?1:0) + (din?1:0) + (kit?1:0) + (liv?1:0);
@@ -417,8 +424,15 @@ void readGateState() {
     int pct = doc[0]["speed"] | 60; pct = constrain(pct, 30, 100);
     gateSpeed = map(pct, 0, 100, 0, 255);
     String newState = doc[0]["state"].as<String>();
-    static bool synced = false;
-    if (!synced) { synced = true; if (newState == "open") gatePosCm = GATE_GAP_CM; }   // gate was left open
+    if (!gateSynced) {                      // first read after boot or after Wi-Fi came back
+      gateSynced = true;
+      if (newState == "open") gatePosCm = GATE_GAP_CM;       // gate was left open
+      else if (newState == "closed") gatePosCm = 0;
+      if (newState == "moving_open" || newState == "moving_close") {
+        newState = "stopped";               // an old command (for example sent in offline test mode): cancel it
+        updateGateState("stopped");
+      }
+    }
     if (newState != gateState) { gateState = newState; Serial.println("Gate Command: " + gateState); lastInteraction = millis(); }
     gateCmd = (gateState == "moving_open") ? 1 : (gateState == "moving_close") ? 2 : 0;
   }
@@ -521,6 +535,8 @@ void loop() {
     if (millis() - lastHeartbeat >= HEARTBEAT_INTERVAL_MS) { lastHeartbeat = millis(); sendHeartbeat(); }
     if (millis() - lastSensorRead >= SENSOR_INTERVAL_MS) { lastSensorRead = millis(); sendSensorReading(); }
     if (millis() - lastGateCheck >= 1000) { lastGateCheck = millis(); readGateState(); }
+  } else {
+    gateSynced = false;   // after Wi-Fi returns, cancel any old gate command instead of moving by surprise
   }
   
   updateOLED(); // Draws Clock, Status, Starfield, or Robot
